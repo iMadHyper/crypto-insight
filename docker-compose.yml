@@ -1,0 +1,71 @@
+services:
+  db:
+    image: postgres:17.6-alpine
+    container_name: db
+    restart: always
+    environment:
+      - POSTGRES_PASSWORD=${POSTGRES_PASSWORD}
+    env_file:
+      - .env
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./backend/app/db/init.sql:/docker-entrypoint-initdb.d/init.sql
+  
+  backend:
+    build: ./backend
+    image: fast-api
+    container_name: backend
+    command: uvicorn app.api.main:app --host 0.0.0.0 --port 8000 --reload
+    ports:
+      - "8000:8000"
+    depends_on:
+      - db
+      - redis
+    env_file:
+      - .env
+    volumes:
+      - ./backend/app/alembic:/app/app/alembic
+  
+  redis:
+    image: redis:8.2.2-alpine
+    container_name: redis
+    ports:
+      - "6379:6379"
+  
+  celery_worker_fast:
+    image: fast-api
+    container_name: celery_worker_fast
+    command: celery -A app.celery_app.celery worker --queues market_data --loglevel=info
+    depends_on:
+      - db
+      - redis
+      - backend
+    env_file:
+      - .env
+  
+  celery_worker_slow:
+    image: fast-api
+    container_name: celery_worker_slow
+    command: celery -A app.celery_app.celery worker --queues historical_chart,crypto_data --loglevel=info
+    depends_on:
+      - db
+      - redis
+      - backend
+    env_file:
+      - .env
+  
+  celery_beat:
+    image: fast-api
+    container_name: celery_beat 
+    command: celery -A app.celery_app.celery beat --loglevel=info
+    depends_on:
+      - db
+      - redis
+      - backend
+    env_file:
+      - .env
+
+volumes:
+  pgdata: 

@@ -1,0 +1,10 @@
+fastapi[standart]
+uvicorn
+SQLAlchemy
+asyncpg
+psycopg2
+redis
+celery[redis]
+aiohttp
+alembic
+asgiref
